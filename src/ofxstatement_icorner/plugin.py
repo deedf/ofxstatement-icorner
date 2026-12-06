@@ -37,7 +37,6 @@ class ICornerStatementParser(StatementParser):
         self.sheet.tidy_dimensions()
         self.validate()
         self.statement.currency = self.sheet.cell_value(1, self.col_index["Currency"])
-        self.statement.account_id = self.sheet.cell_value(1, self.col_index["Card"])
 
     def __enter__(self):
         return self
@@ -54,7 +53,10 @@ class ICornerStatementParser(StatementParser):
         """
 
         try:
+            assert self.sheet.nrows > 1
+            assert self.sheet.ncols == len(self.header)
             assert self.header == self.sheet.row_values(0)
+            assert self.sheet.cell_value(1, self.col_index["Currency"])
         except AssertionError as e:
             raise ValueError(e) from e
 
@@ -89,11 +91,6 @@ class ICornerStatementParser(StatementParser):
         stmt_line.memo = line[self.col_index["Description"]]
         if line[self.col_index["Currency"]] != self.statement.currency:
             raise ValueError(f"Unexpected currency: {line[self.col_index['Currency']]}")
-        if (
-            line[self.col_index["Card"]]
-            and line[self.col_index["Card"]] != self.statement.account_id
-        ):
-            raise ValueError(f"Unexpected account ID: {line[self.col_index['Card']]}")
         statement_amount = Decimal(line[self.col_index["Amount"]])
         if line[self.col_index["Card"]]:
             stmt_line.trntype = "POS"
