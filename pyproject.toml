@@ -8,6 +8,7 @@ version = "1.0.0"
 description = "ofxstatement plugin for ICorner"
 readme = { file = "README.rst", content-type = "text/x-rst" }
 license = { text = "MIT" }
+license-files = ["LICENSE"]
 authors = [
     { name = "Didier Frick", email = "didier@dfr.ch" },
 ]
@@ -31,16 +32,22 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
 ]
 dependencies = [
-    "ofxstatement>=0.9.2",
-    "openpyxl>=2.6.2",
+    "ofxstatement",
+    "openpyxl",
 ]
+
+[project.optional-dependencies]
+test = ["pytest"]
 
 [project.urls]
 Homepage = "https://github.com/deedf/ofxstatement-icorner"
 
 [project.entry-points.ofxstatement]
-icorner = "ofxstatement.plugins.icorner:ICornerPlugin"
+icorner = "ofxstatement_icorner.plugin:ICornerPlugin"
 
 [tool.setuptools]
 include-package-data = true
 zip-safe = true
+
+[tool.setuptools.package-data]
+ofxstatement_icorner = ["py.typed"]
