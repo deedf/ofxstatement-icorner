@@ -12,7 +12,7 @@ Installation
 You need Python 3 installed. 
 You can install this plugin and ofxstatement by running: 
 
-  $ pip install ofxstatement-icorner
+  $ pip install git+https://github.com/deedf/ofxstatement-icorner
 
 Usage
 =====
