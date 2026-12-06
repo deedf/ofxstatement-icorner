@@ -32,7 +32,7 @@ classifiers = [
 ]
 dependencies = [
     "ofxstatement",
-    "openpyxl",
+    "xlrd",
 ]
 
 [project.optional-dependencies]
