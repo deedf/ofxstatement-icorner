@@ -31,7 +31,7 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
 ]
 dependencies = [
-    "ofxstatement>=0.6.1",
+    "ofxstatement>=0.9.2",
     "openpyxl>=2.6.2",
 ]
 
