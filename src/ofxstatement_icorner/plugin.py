@@ -1,6 +1,8 @@
-# -*- coding: utf-8 -*-
+"""ofxstatement plugin for XLS files dowloaded from icorner.ch"""
+
 from datetime import datetime
 from decimal import Decimal
+from typing import cast
 import xlrd
 
 from ofxstatement.parser import StatementParser
@@ -13,6 +15,8 @@ from ofxstatement.statement import (
 
 
 class ICornerStatementParser(StatementParser):
+    """Parser for XLS files downloaded from icorner.ch"""
+
     header = [
         "Date",
         "Description",
@@ -22,13 +26,13 @@ class ICornerStatementParser(StatementParser):
         "Status",
     ]
 
-    def __init__(self, fin):
+    def __init__(self, filename):
         """Create a new ICornerStatementParser instance."""
 
         super().__init__()
         self.col_index = dict(zip(self.header, range(0, 5)))
 
-        self.workbook = xlrd.open_workbook(filename=fin)
+        self.workbook = xlrd.open_workbook(filename=filename)
         self.sheet = self.workbook.sheet_by_index(0)
         self.sheet.tidy_dimensions()
         self.validate()
@@ -70,24 +74,28 @@ class ICornerStatementParser(StatementParser):
         statement = super().parse()
         # Set the start and end dates of the statement based on the transactions
         if statement.lines:
-            statement.start_date = min(line.date for line in statement.lines)
-            statement.end_date = max(line.date for line in statement.lines)
+            statement.start_date = min(
+                cast(datetime, line.date) for line in statement.lines
+            )
+            statement.end_date = max(
+                cast(datetime, line.date) for line in statement.lines
+            )
         return statement
 
-    def parse_record(self, row):
+    def parse_record(self, line):
         stmt_line = StatementLine()
 
-        stmt_line.date = datetime.strptime(row[self.col_index["Date"]], "%d/%m/%Y")
-        stmt_line.memo = row[self.col_index["Description"]]
-        if row[self.col_index["Currency"]] != self.statement.currency:
-            raise ValueError(f"Unexpected currency: {row[self.col_index['Currency']]}")
+        stmt_line.date = datetime.strptime(line[self.col_index["Date"]], "%d/%m/%Y")
+        stmt_line.memo = line[self.col_index["Description"]]
+        if line[self.col_index["Currency"]] != self.statement.currency:
+            raise ValueError(f"Unexpected currency: {line[self.col_index['Currency']]}")
         if (
-            row[self.col_index["Card"]]
-            and row[self.col_index["Card"]] != self.statement.account_id
+            line[self.col_index["Card"]]
+            and line[self.col_index["Card"]] != self.statement.account_id
         ):
-            raise ValueError(f"Unexpected account ID: {row[self.col_index['Card']]}")
-        statement_amount = Decimal(row[self.col_index["Amount"]])
-        if row[self.col_index["Card"]]:
+            raise ValueError(f"Unexpected account ID: {line[self.col_index['Card']]}")
+        statement_amount = Decimal(line[self.col_index["Amount"]])
+        if line[self.col_index["Card"]]:
             stmt_line.trntype = "POS"
             stmt_line.amount = -statement_amount
         elif statement_amount < 0:
@@ -101,7 +109,8 @@ class ICornerStatementParser(StatementParser):
 
 
 class ICornerPlugin(Plugin):
-    """parses the ``transactions.xls`` file exported from the Swiss Cornèr bank on their icorner.ch website."""
+    """parses the ``transactions.xls`` file exported from the Swiss Cornèr bank
+    on their icorner.ch website."""
 
-    def get_parser(self, fin):
-        return ICornerStatementParser(fin)
+    def get_parser(self, filename):
+        return ICornerStatementParser(filename)
