@@ -6,7 +6,6 @@ import xlrd
 from ofxstatement.parser import StatementParser
 from ofxstatement.plugin import Plugin
 from ofxstatement.statement import (
-    Currency,
     Statement,
     StatementLine,
     generate_transaction_id,
@@ -26,16 +25,15 @@ class ICornerStatementParser(StatementParser):
     def __init__(self, fin):
         """Create a new ICornerStatementParser instance."""
 
-        self.col_index = dict(zip(self.header, range(0, 11)))
+        super().__init__()
+        self.col_index = dict(zip(self.header, range(0, 5)))
 
         self.workbook = xlrd.open_workbook(filename=fin)
         self.sheet = self.workbook.sheet_by_index(0)
-        # dimensions are incorrectly set in the XLSX-file
         self.sheet.tidy_dimensions()
-
         self.validate()
-
-        self.statement = self.parse_statement()
+        self.statement.currency = self.sheet.cell_value(1, self.col_index["Currency"])
+        self.statement.account_id = self.sheet.cell_value(1, self.col_index["Card"])
 
     def __enter__(self):
         return self
@@ -56,23 +54,38 @@ class ICornerStatementParser(StatementParser):
         except AssertionError as e:
             raise ValueError(e) from e
 
-    def parse_statement(self):
-        statement = Statement()
-
-        return statement
-
     def split_records(self):
         # Skip the header
         for row_index in range(1, self.sheet.nrows):
             row = self.sheet.row(row_index)
             yield [c.value for c in row]
 
+    def parse(self) -> Statement:
+        """Read and parse statement
+
+        Return Statement object
+
+        May raise exceptions.ParseException on malformed input.
+        """
+        statement = super().parse()
+        # Set the start and end dates of the statement based on the transactions
+        if statement.lines:
+            statement.start_date = min(line.date for line in statement.lines)
+            statement.end_date = max(line.date for line in statement.lines)
+        return statement
+
     def parse_record(self, row):
         stmt_line = StatementLine()
 
         stmt_line.date = datetime.strptime(row[self.col_index["Date"]], "%d/%m/%Y")
         stmt_line.memo = row[self.col_index["Description"]]
-        stmt_line.currency = Currency(row[self.col_index["Currency"]])
+        if row[self.col_index["Currency"]] != self.statement.currency:
+            raise ValueError(f"Unexpected currency: {row[self.col_index['Currency']]}")
+        if (
+            row[self.col_index["Card"]]
+            and row[self.col_index["Card"]] != self.statement.account_id
+        ):
+            raise ValueError(f"Unexpected account ID: {row[self.col_index['Card']]}")
         statement_amount = Decimal(row[self.col_index["Amount"]])
         if row[self.col_index["Card"]]:
             stmt_line.trntype = "POS"
