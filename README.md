@@ -2,4 +2,4 @@
 
 ofxstatement plugin for XLS files dowloaded from icorner.ch
 
-See [README.rst]
+See [README.rst](README.rst)
