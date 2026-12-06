@@ -3,6 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import cast
+from ofxstatement import exceptions
 import xlrd
 
 from ofxstatement.parser import StatementParser
@@ -35,8 +36,6 @@ class ICornerStatementParser(StatementParser):
         self.workbook = xlrd.open_workbook(filename=filename)
         self.sheet = self.workbook.sheet_by_index(0)
         self.sheet.tidy_dimensions()
-        self.validate()
-        self.statement.currency = self.sheet.cell_value(1, self.col_index["Currency"])
 
     def __enter__(self):
         return self
@@ -58,7 +57,7 @@ class ICornerStatementParser(StatementParser):
             assert self.header == self.sheet.row_values(0)
             assert self.sheet.cell_value(1, self.col_index["Currency"])
         except AssertionError as e:
-            raise ValueError(e) from e
+            raise exceptions.ParseError(lineno=0, message=str(e)) from e
 
     def split_records(self):
         # Skip the header
@@ -71,18 +70,19 @@ class ICornerStatementParser(StatementParser):
 
         Return Statement object
 
-        May raise exceptions.ParseException on malformed input.
+        May raise exceptions.ParseError on malformed input.
         """
-        statement = super().parse()
+        self.validate()
+        self.statement.currency = self.sheet.cell_value(1, self.col_index["Currency"])
+        super().parse()
         # Set the start and end dates of the statement based on the transactions
-        if statement.lines:
-            statement.start_date = min(
-                cast(datetime, line.date) for line in statement.lines
-            )
-            statement.end_date = max(
-                cast(datetime, line.date) for line in statement.lines
-            )
-        return statement
+        self.statement.start_date = min(
+            cast(datetime, line.date) for line in self.statement.lines
+        )
+        self.statement.end_date = max(
+            cast(datetime, line.date) for line in self.statement.lines
+        )
+        return self.statement
 
     def parse_record(self, line):
         stmt_line = StatementLine()
@@ -90,7 +90,10 @@ class ICornerStatementParser(StatementParser):
         stmt_line.date = datetime.strptime(line[self.col_index["Date"]], "%d/%m/%Y")
         stmt_line.memo = line[self.col_index["Description"]]
         if line[self.col_index["Currency"]] != self.statement.currency:
-            raise ValueError(f"Unexpected currency: {line[self.col_index['Currency']]}")
+            raise exceptions.ParseError(
+                lineno=self.cur_record,
+                message=f"Unexpected currency: {line[self.col_index['Currency']]}",
+            )
         statement_amount = Decimal(line[self.col_index["Amount"]])
         if line[self.col_index["Card"]]:
             stmt_line.trntype = "POS"
